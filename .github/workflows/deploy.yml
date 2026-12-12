@@ -16,6 +16,16 @@ concurrency:
 jobs:
   build-test-deploy:
     runs-on: ubuntu-latest
+    # Throwaway database for the tests and the smoke test; prod has no real DB (demo data lives in the frontend).
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     outputs:
       image: ${{ steps.meta.outputs.image }}
     steps:
@@ -51,13 +61,10 @@ jobs:
       # 5. EJECUTAR TESTS AUTOMÁTICOS
       - name: Correr Tests Unitarios
         run: |
-          docker run --rm \
+          docker run --rm --network host \
             -e FLASK_ENV=testing \
             -e SECRET_KEY=${{ secrets.SECRET_KEY }} \
-            -e DB_USER=${{ secrets.DB_USER }} \
-            -e DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
-            -e DB_HOST=${{ secrets.DB_HOST }} \
-            -e DB_NAME=${{ secrets.DB_NAME }} \
+            -e DB_USER=test -e DB_PASSWORD=test -e DB_HOST=127.0.0.1 -e DB_NAME=test \
             -e AZURE_OPENAI_ENDPOINT=${{ secrets.AZURE_OPENAI_ENDPOINT }} \
             -e AZURE_OPENAI_API_KEY=${{ secrets.AZURE_OPENAI_API_KEY }} \
             -e AZURE_OPENAI_DEPLOYMENT_NAME=${{ secrets.AZURE_OPENAI_DEPLOYMENT_NAME }} \
@@ -70,12 +77,9 @@ jobs:
       - name: Verificar que la API arranca correctamente
         run: |
           echo "🚀 Arrancando contenedor de prueba..."
-          docker run -d --name api-test -p 5000:5000 \
+          docker run -d --name api-test --network host \
             -e SECRET_KEY=${{ secrets.SECRET_KEY }} \
-            -e DB_USER=${{ secrets.DB_USER }} \
-            -e DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
-            -e DB_HOST=${{ secrets.DB_HOST }} \
-            -e DB_NAME=${{ secrets.DB_NAME }} \
+            -e DB_USER=test -e DB_PASSWORD=test -e DB_HOST=127.0.0.1 -e DB_NAME=test \
             -e AZURE_OPENAI_ENDPOINT=${{ secrets.AZURE_OPENAI_ENDPOINT }} \
             -e AZURE_OPENAI_API_KEY=${{ secrets.AZURE_OPENAI_API_KEY }} \
             -e AZURE_OPENAI_DEPLOYMENT_NAME=${{ secrets.AZURE_OPENAI_DEPLOYMENT_NAME }} \
