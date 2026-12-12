@@ -3,10 +3,21 @@ name: CI/CD Pipeline V4
 on:
   push:
     branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: bits-backend-deploy
+  cancel-in-progress: false
 
 jobs:
   build-test-deploy:
     runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
     steps:
       # 1. Bajar el código
       - name: Bajar el código
@@ -16,12 +27,17 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      # 3. Login en Docker Hub
-      - name: Login en Docker Hub
-        uses: docker/login-action@v2
+      # 3. Login en GHCR
+      - name: Login en GHCR
+        uses: docker/login-action@v3
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag de la imagen
+        id: meta
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bitsxlamarato_backend_2025:sha-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
       # 4. Construir imagen para testing
       - name: Construir imagen para testing
@@ -29,7 +45,7 @@ jobs:
         with:
           context: .
           load: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/bitsxlamarato_backend_2025:test
+          tags: bitsxlamarato_backend_2025:test
           cache-from: type=gha
 
       # 5. EJECUTAR TESTS AUTOMÁTICOS
@@ -47,7 +63,7 @@ jobs:
             -e AZURE_OPENAI_DEPLOYMENT_NAME=${{ secrets.AZURE_OPENAI_DEPLOYMENT_NAME }} \
             -e AZURE_OPENAI_API_VERSION=${{ secrets.AZURE_OPENAI_API_VERSION }} \
             -e JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }} \
-            ${{ secrets.DOCKER_USERNAME }}/bitsxlamarato_backend_2025:test \
+            bitsxlamarato_backend_2025:test \
             pytest tests/
 
       # 6. PRUEBA DE ARRANQUE (Smoke Test)
@@ -65,7 +81,7 @@ jobs:
             -e AZURE_OPENAI_DEPLOYMENT_NAME=${{ secrets.AZURE_OPENAI_DEPLOYMENT_NAME }} \
             -e AZURE_OPENAI_API_VERSION=${{ secrets.AZURE_OPENAI_API_VERSION }} \
             -e JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }} \
-            ${{ secrets.DOCKER_USERNAME }}/bitsxlamarato_backend_2025:test
+            bitsxlamarato_backend_2025:test
           
           echo "⏳ Esperando 10 segundos para ver si se mantiene estable..."
           sleep 10
@@ -86,6 +102,22 @@ jobs:
         with:
           context: .
           push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/bitsxlamarato_backend_2025:latest
+          tags: ${{ steps.meta.outputs.image }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy:
+    # Self-hosted runner in the homelab "portfolio-demos" LXC; deploys with docker compose.
+    runs-on: [self-hosted, bits]
+    needs: build-test-deploy
+    timeout-minutes: 15
+    steps:
+      - name: Desplegar en el homelab
+        env:
+          IMAGE: ${{ needs.build-test-deploy.outputs.image }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          /opt/bin/compose-deploy /opt/bitsxlamarato api "$IMAGE"
