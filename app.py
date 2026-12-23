@@ -95,7 +95,7 @@ def create_app(settings_module: str = 'globals') -> Flask:
     app.config['OPENAPI_VERSION'] = '3.0.3'
     app.config['OPENAPI_URL_PREFIX'] = '/'
     app.config['OPENAPI_SWAGGER_UI_PATH'] = SWAGGER_URL
-    app.config['OPENAPI_SWAGGER_UI_URL'] = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist/'
+    app.config['OPENAPI_SWAGGER_UI_URL'] = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/'
         
     app.config['MAX_CONTENT_LENGTH'] = 1024 * 1024 * 1024
     

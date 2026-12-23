@@ -942,7 +942,6 @@ class UserForgotPassword(MethodView):
     @blp.response(200, schema=UserForgotPasswordResponseSchema, description="Correu de restabliment enviat; inclou els minuts de validesa.")
     @blp.response(400, description="Falta un camp obligatori.")
     @blp.response(401, description="Credencials no vàlides per a la sol·licitud de restabliment.")
-    @blp.response(404, description="Usuari no trobat per al correu proporcionat.")
     @blp.response(409, description="S'ha detectat un conflicte de rol d'usuari.")
     @blp.response(422, description="El cos de la sol·licitud no ha superat la validació.")
     @blp.response(500, description="No s'ha pogut carregar la plantilla o enviar el correu de restabliment.")
@@ -957,7 +956,6 @@ class UserForgotPassword(MethodView):
         - 200: Correu de restabliment enviat correctament.
         - 400: Falta un camp obligatori.
         - 401: Credencials no vàlides.
-        - 404: L'usuari no existeix.
         - 409: Configuració de rol inconsistent.
         - 422: El payload no supera la validació d'esquema.
         - 500: No s'ha pogut carregar la plantilla o enviar el correu.
@@ -971,13 +969,7 @@ class UserForgotPassword(MethodView):
             # Temporary simple check using direct database access
             # This avoids UnitOfWork attribute errors while maintaining basic validation
             try:
-                from models.user import User
-                user = User.query.filter_by(email=data["email"]).first()
-                
-                if not user:
-                    self.logger.info("User not found", module="UserForgotPassword", metadata={"email": data["email"]})
-                    abort(404, message="Usuari no trobat.")
-                
+                # Sense consultar l'usuari: la resposta és la mateixa existeixi o no (evita l'enumeració d'usuaris).
                 # TODO: Generate reset code and send email when functionality is ready
                 self.logger.info("Password reset temporarily disabled", module="UserForgotPassword", metadata={"email": data["email"]})
                 
