@@ -4,6 +4,18 @@
 
 import pytest
 
+from tests.base_test import BaseTest
+
+
+class TestForgotPasswordEnumeration(BaseTest):
+    def test_known_and_unknown_email_get_identical_response(self):
+        url = f"{self.api_prefix}/user/forgot-password"
+        known = self.client.post(url, json={"email": self.create_patient_model().email})
+        unknown = self.client.post(url, json={"email": self.unique_email("missing")})
+
+        assert known.status_code == unknown.status_code == 200
+        assert known.get_json() == unknown.get_json()
+
 
 class TestUserForgotPassword:
     """Test suite for user forgot password functionality."""
