@@ -69,6 +69,7 @@ def create_app(settings_module: str = 'globals') -> Flask:
     app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
         "pool_pre_ping": True,
         "pool_recycle": 1800,
+        "hide_parameters": True,  # patient data must not reach the log
     }
 
     DB_SSL:bool = app.config.get("DB_SSL", False)
@@ -279,7 +280,7 @@ def create_app(settings_module: str = 'globals') -> Flask:
                         
         except Exception as e:
             logger.error(f"Raw endpoint error: {e}", module="TranscriptionRaw")
-            return jsonify({"error": str(e)}), 500
+            return jsonify({"error": "Audio chunk could not be processed"}), 500
 
     with app.app_context():
         db = create_db(app)
