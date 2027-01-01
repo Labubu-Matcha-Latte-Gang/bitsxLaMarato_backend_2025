@@ -203,3 +203,30 @@ class TestTranscriptionResource(BaseTest):
 
         assert complete(tokens[1]).get_json()["transcription"] == "Resposta aliena"
         assert complete(tokens[0]).get_json()["transcription"] == "Resposta pròpia"
+
+    def test_unreadable_audio_and_unknown_session_keep_their_own_status(self, monkeypatch):
+        self._stub_transcription_dependencies(monkeypatch)
+        patient = self.make_patient_payload()
+        self.register_patient(patient)
+        headers = self.auth_headers(self.login_and_get_token(patient["email"], patient["password"]))
+        question_id = self._create_question()
+
+        for name in ("broken.webm", "broken.ogg", "broken.wav"):
+            response = self.client.post(
+                f"{self.api_prefix}/transcription/chunk",
+                headers=headers,
+                data={
+                    "session_id": "unreadable",
+                    "chunk_index": "0",
+                    "audio_blob": (io.BytesIO(b"not audio " * 200), name),
+                },
+                content_type="multipart/form-data",
+            )
+            assert response.status_code == 400, name
+
+        response = self.client.post(
+            f"{self.api_prefix}/transcription/complete",
+            headers=headers,
+            json={"session_id": "never-sent", "question_id": question_id},
+        )
+        assert response.status_code == 404
