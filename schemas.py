@@ -1001,9 +1001,9 @@ class UserTokenRefreshSchema(Schema):
     hours_validity = fields.Float(
         required=False,
         load_default=672,
-        validate=validate.Range(min=1.0),
+        validate=validate.Range(min=1.0, max=672.0),
         metadata={
-            "description": "Nombre d'hores addicionals de validesa per al nou token JWT. Per defecte, 672 hores (28 dies). Com a mínim, 1 hora.",
+            "description": "Nombre d'hores addicionals de validesa per al nou token JWT. Per defecte, 672 hores (28 dies). Com a mínim, 1 hora; com a màxim, 672.",
             "example": 672,
         },
     )

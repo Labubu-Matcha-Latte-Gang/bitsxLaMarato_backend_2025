@@ -160,6 +160,9 @@ class UserService:
     def create_access_token(self, email: str, expiration: Optional[timedelta] = None) -> str:
         return self.token_service.generate(email, expiration)
 
+    def create_report_token(self, email: str, expiration: timedelta) -> str:
+        return self.token_service.generate_report_token(email, expiration)
+
     def login(self, email: str, password: str) -> LoginResult:
         user = self.user_repo.get_by_email(email)
         if user is None:

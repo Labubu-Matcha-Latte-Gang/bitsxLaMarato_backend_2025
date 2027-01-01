@@ -170,3 +170,18 @@ class TestReportResource(BaseTest):
         body = response.get_json() or {}
         message = body.get("message", "").lower()
         assert message
+
+    def test_an_address_is_not_confirmed_without_a_valid_token(self, stub_adapter_factory):
+        patient = self.create_patient_model()
+        unknown = self.unique_email("nobody")
+        for query in ({}, {"access_token": "invalid-token"}):
+            answers = [
+                self.client.get(self._report_url(email), query_string=query)
+                for email in (patient.email, unknown)
+            ]
+            assert [answer.status_code for answer in answers] == [401, 401]
+            assert answers[0].get_json() == answers[1].get_json()
+
+        token = self.generate_token(patient.email)
+        response = self.client.get(self._report_url(unknown), query_string={"access_token": token})
+        assert response.status_code == 404

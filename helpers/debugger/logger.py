@@ -2,6 +2,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 import datetime
 import json
+import re
 import traceback
 from typing import Any
 from helpers.enums.log_type import LogType
@@ -86,6 +87,10 @@ class AbstractLogger(ABC):
             cls.__instance = Logger()
         return cls.__instance
 
+# Postgres quotes the statement or repeats the refused row here. Up to the statement, the next exception or the end.
+ROW_DETAIL = re.compile(r"(?:LINE \d+|DETAIL):.*?(?=\n\[SQL:|\n\nThe above exception|\n\nDuring handling|\Z)", re.DOTALL)
+
+
 class Logger(AbstractLogger):
     def log(self, message: str, level: LogType = LogType.INFO, module: str | None = None, metadata: dict[str, Any] | None = None, error: Exception | None = None):
         timestamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -108,4 +113,4 @@ class Logger(AbstractLogger):
             tb_string = "".join(tb_formatted)
             log_entry += f"\nTraceback for exception ({str(error)}):\n{tb_string}"
 
-        print(log_entry, flush=True)
+        print(ROW_DETAIL.sub("[row hidden]", log_entry), flush=True)

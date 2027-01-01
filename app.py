@@ -1,11 +1,12 @@
 import os
 from flask import Flask, jsonify, redirect, request
 from flask_cors import CORS
-from flask_jwt_extended import JWTManager, jwt_required
+from flask_jwt_extended import JWTManager, get_jwt_identity, jwt_required
 from flask_migrate import Migrate, upgrade as alembic_upgrade
 from flask_smorest import Api
 from sqlalchemy.engine import URL
 
+from application.services.token_service import REPORT_ONLY_CLAIM
 from db import create_db
 
 from resources.favicon import blp as FaviconBlueprint
@@ -68,6 +69,7 @@ def create_app(settings_module: str = 'globals') -> Flask:
     app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
         "pool_pre_ping": True,
         "pool_recycle": 1800,
+        "hide_parameters": True,  # patient data must not reach the log
     }
 
     DB_SSL:bool = app.config.get("DB_SSL", False)
@@ -102,6 +104,15 @@ def create_app(settings_module: str = 'globals') -> Flask:
     def getApiPrefix(url:str) -> str: return f"{app.config['API_PREFIX']}/{url}"
 
     jwt = JWTManager(app)
+
+    # The token of a report link opens that report (ReportResource reads it itself) and nothing else.
+    @jwt.token_verification_loader
+    def is_session_token(_header, payload):
+        return not payload.get(REPORT_ONLY_CLAIM)
+
+    @jwt.token_verification_failed_loader
+    def not_a_session_token(_header, _payload):
+        return jsonify({"message": "Token d'autenticació no vàlid."}), 401
 
     api = Api(app)
     app.extensions.setdefault("labubu", {})["api"] = api
@@ -244,7 +255,7 @@ def create_app(settings_module: str = 'globals') -> Flask:
                 
                 # Save to database
                 new_chunk = TranscriptionChunk(
-                    session_id=session_id,
+                    session_id=TranscriptionChunk.owned_session(get_jwt_identity(), session_id),
                     chunk_index=chunk_index,
                     text=text_result,
                     analysis=combined_metrics
@@ -269,7 +280,7 @@ def create_app(settings_module: str = 'globals') -> Flask:
                         
         except Exception as e:
             logger.error(f"Raw endpoint error: {e}", module="TranscriptionRaw")
-            return jsonify({"error": str(e)}), 500
+            return jsonify({"error": "Audio chunk could not be processed"}), 500
 
     with app.app_context():
         db = create_db(app)
