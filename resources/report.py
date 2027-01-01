@@ -8,7 +8,7 @@ from db import db
 from helpers.debugger.logger import AbstractLogger
 from helpers.exceptions.pdf_exceptions import InvalidZoneInfoException, PDFGenerationException
 from helpers.exceptions.integrity_exceptions import DataIntegrityException
-from helpers.exceptions.user_exceptions import ExpiredTokenException, InvalidTokenException
+from helpers.exceptions.user_exceptions import ExpiredTokenException, InvalidTokenException, UserNotFoundException
 from application.container import ServiceFactory
 from io import BytesIO
 from schemas import (
@@ -55,14 +55,13 @@ class ReportResource(MethodView):
             user_service = service_factory.build_user_service()
             patient_service = service_factory.build_patient_service()
 
-            patient_email: str = path_args["email"]
-            patient = patient_service.get_patient(patient_email)
-
             token = self._extract_token(query_params)
             if not token:
                 raise InvalidTokenException("Cal un token vàlid per accedir a l'informe.")
 
             current_user = user_service.get_user_by_token(token)
+            # Only now: without a valid token nothing tells whether the address exists.
+            patient = patient_service.get_patient(path_args["email"])
 
             patient_data = user_service.get_patient_data(current_user, patient, graph_format="png")
 
@@ -91,6 +90,9 @@ class ReportResource(MethodView):
         except InvalidTokenException as e:
             self.logger.warning("Invalid token when accessing patient report", module="ReportResource", error=e)
             abort(401, message=str(e))
+        except UserNotFoundException as e:
+            self.logger.warning("Patient report of an unknown address", module="ReportResource")
+            abort(404, message=str(e))
         except DataIntegrityException as e:
             self.logger.error("Data integrity error", module="ReportResource", error=e)
             abort(409, message=str(e))
