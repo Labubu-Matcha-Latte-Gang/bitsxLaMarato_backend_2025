@@ -87,8 +87,8 @@ class AbstractLogger(ABC):
             cls.__instance = Logger()
         return cls.__instance
 
-# Postgres repeats the refused row here. Up to the statement, the next exception or the end.
-ROW_DETAIL = re.compile(r"DETAIL:.*?(?=\n\[SQL:|\n\nThe above exception|\n\nDuring handling|\Z)", re.DOTALL)
+# Postgres quotes the statement or repeats the refused row here. Up to the statement, the next exception or the end.
+ROW_DETAIL = re.compile(r"(?:LINE \d+|DETAIL):.*?(?=\n\[SQL:|\n\nThe above exception|\n\nDuring handling|\Z)", re.DOTALL)
 
 
 class Logger(AbstractLogger):
@@ -113,4 +113,4 @@ class Logger(AbstractLogger):
             tb_string = "".join(tb_formatted)
             log_entry += f"\nTraceback for exception ({str(error)}):\n{tb_string}"
 
-        print(ROW_DETAIL.sub("DETAIL: [hidden]", log_entry), flush=True)
+        print(ROW_DETAIL.sub("[row hidden]", log_entry), flush=True)
