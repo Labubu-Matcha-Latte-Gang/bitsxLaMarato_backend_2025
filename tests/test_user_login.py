@@ -165,6 +165,13 @@ class TestUserTokenRefresh(BaseTest):
 
         assert response.status_code == 422
 
+        response = self.client.get(
+            f"{self.api_prefix}/user/login?hours_validity=673",
+            headers=self.auth_headers(token),
+        )
+
+        assert response.status_code == 422
+
     def test_refresh_token_with_doctor_returns_new_token(self):
         doctor_payload = self.make_doctor_payload()
         self.register_doctor(doctor_payload)

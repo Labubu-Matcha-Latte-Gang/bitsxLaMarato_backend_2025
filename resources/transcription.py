@@ -10,6 +10,7 @@ from flask_smorest import Blueprint, abort
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from openai import AzureOpenAI
 from sqlalchemy.exc import IntegrityError
+from werkzeug.exceptions import HTTPException
 
 from db import db
 from models.transcription import TranscriptionChunk
@@ -139,7 +140,7 @@ class TranscriptionChunkResource(MethodView):
             else:
                 # Chunks posteriores: buscar header del primer chunk
                 first_chunk = TranscriptionChunk.query.filter_by(
-                    session_id=session_id, chunk_index=0
+                    session_id=TranscriptionChunk.owned_session(get_jwt_identity(), session_id), chunk_index=0
                 ).first()
                 
                 header = None
@@ -399,7 +400,7 @@ class TranscriptionChunkResource(MethodView):
                 delattr(self, '_temp_header_data')  # Limpiar después de usar
 
             new_chunk = TranscriptionChunk(
-                session_id=session_id,
+                session_id=TranscriptionChunk.owned_session(get_jwt_identity(), session_id),
                 chunk_index=chunk_index,
                 text=text_result,
                 analysis=combined_metrics
@@ -413,6 +414,9 @@ class TranscriptionChunkResource(MethodView):
                 "analysis": combined_metrics
             }, 200
 
+        except HTTPException:
+            db.session.rollback()
+            raise  # an answer already chosen above, such as 400 for audio nobody can read
         except IntegrityError as e:
             db.session.rollback()
             mapped = map_integrity_error(e)
@@ -478,7 +482,7 @@ class TranscriptionCompleteResource(MethodView):
 
         try:
             # 1. Recuperar fragments
-            chunks = TranscriptionChunk.query.filter_by(session_id=session_id)\
+            chunks = TranscriptionChunk.query.filter_by(session_id=TranscriptionChunk.owned_session(patient_email, session_id))\
                         .order_by(TranscriptionChunk.chunk_index.asc())\
                         .all()
 
@@ -520,7 +524,7 @@ class TranscriptionCompleteResource(MethodView):
             db.session.commit()
             
             self.logger.info(
-                f"Session {session_id} completed. Metrics: {final_metrics}",
+                f"Session {session_id} completed.",
                 module="Transcription",
                 metadata={"patient_email": patient_email, "question_id": str(question_id)},
             )
@@ -532,6 +536,9 @@ class TranscriptionCompleteResource(MethodView):
                 "question_id": str(question_id),
             }, 200
 
+        except HTTPException:
+            db.session.rollback()
+            raise
         except QuestionNotFoundException as e:
             db.session.rollback()
             self.logger.error(

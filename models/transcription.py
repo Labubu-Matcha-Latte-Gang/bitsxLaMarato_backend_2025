@@ -1,9 +1,16 @@
+from hashlib import sha256
+
 from db import db
 from sqlalchemy.sql import func
 from sqlalchemy.dialects.postgresql import JSONB 
 
 class TranscriptionChunk(db.Model):
     __tablename__ = 'transcription_chunks'
+
+    @staticmethod
+    def owned_session(email: str, session_id: str) -> str:
+        """The stored session_id: the client's own, tied to the account that records."""
+        return sha256(f"{email}\n{session_id}".encode()).hexdigest()
 
     id = db.Column(db.Integer, primary_key=True)
     session_id = db.Column(db.String(255), nullable=False, index=True)

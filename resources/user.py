@@ -92,8 +92,7 @@ class PatientRegister(MethodView):
         - 500: Error inesperat durant la creació.
         """
         try:
-            safe_metadata = {k: v for k, v in data.items() if k != 'password'}
-            self.logger.info("Start registering a patient", module="PatientRegister", metadata=safe_metadata)
+            self.logger.info("Start registering a patient", module="PatientRegister")
 
             factory = ServiceFactory.get_instance()
             user_service = factory.build_user_service()
@@ -175,8 +174,7 @@ class DoctorRegister(MethodView):
         - 500: Error inesperat durant la creació.
         """
         try:
-            safe_metadata = {k: v for k, v in data.items() if k != 'password'}
-            self.logger.info("Start registering a doctor", module="DoctorRegister", metadata=safe_metadata)
+            self.logger.info("Start registering a doctor", module="DoctorRegister")
 
             factory = ServiceFactory.get_instance()
             user_service = factory.build_user_service()
@@ -252,7 +250,7 @@ class DoctorPatientSearch(MethodView):
             self.logger.info(
                 "Searching patients by name",
                 module="DoctorPatientSearch",
-                metadata={"doctor_email": doctor_email, "query": query_fragment, "limit": limit},
+                metadata={"doctor_email": doctor_email, "limit": limit},
             )
 
             doctor_service = factory.build_doctor_service()
