@@ -84,7 +84,7 @@ class QRResource(MethodView):
                 raise InvalidZoneInfoException("Zona horària invàlida.") from e
 
             time_delta = timedelta(minutes=10)
-            token = user_service.create_access_token(patient_email, time_delta)
+            token = user_service.create_report_token(patient_email, time_delta)
 
             query_params = {
                 "timezone": data.get("timezone", "Europe/Madrid"),

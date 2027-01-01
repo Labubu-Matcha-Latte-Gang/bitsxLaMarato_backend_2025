@@ -139,7 +139,7 @@ class TranscriptionChunkResource(MethodView):
             else:
                 # Chunks posteriores: buscar header del primer chunk
                 first_chunk = TranscriptionChunk.query.filter_by(
-                    session_id=session_id, chunk_index=0
+                    session_id=TranscriptionChunk.owned_session(get_jwt_identity(), session_id), chunk_index=0
                 ).first()
                 
                 header = None
@@ -399,7 +399,7 @@ class TranscriptionChunkResource(MethodView):
                 delattr(self, '_temp_header_data')  # Limpiar después de usar
 
             new_chunk = TranscriptionChunk(
-                session_id=session_id,
+                session_id=TranscriptionChunk.owned_session(get_jwt_identity(), session_id),
                 chunk_index=chunk_index,
                 text=text_result,
                 analysis=combined_metrics
@@ -478,7 +478,7 @@ class TranscriptionCompleteResource(MethodView):
 
         try:
             # 1. Recuperar fragments
-            chunks = TranscriptionChunk.query.filter_by(session_id=session_id)\
+            chunks = TranscriptionChunk.query.filter_by(session_id=TranscriptionChunk.owned_session(patient_email, session_id))\
                         .order_by(TranscriptionChunk.chunk_index.asc())\
                         .all()
 
@@ -520,7 +520,7 @@ class TranscriptionCompleteResource(MethodView):
             db.session.commit()
             
             self.logger.info(
-                f"Session {session_id} completed. Metrics: {final_metrics}",
+                f"Session {session_id} completed.",
                 module="Transcription",
                 metadata={"patient_email": patient_email, "question_id": str(question_id)},
             )
